@@ -104,7 +104,7 @@ ThemeData _buildTheme() {
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
       backgroundColor: seed, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
       textStyle: const TextStyle(fontWeight: FontWeight.w700))),
-    choiceChipTheme: ChoiceChipThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
+    chipTheme: ChipThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
       side: const BorderSide(color: Color(0xFFE4E5DE)), selectedColor: scheme.primaryContainer,
       labelStyle: const TextStyle(fontWeight: FontWeight.w600)),
   );
@@ -127,3 +127,4 @@ class _AppShell extends StatelessWidget {
     );
   }
 }
+

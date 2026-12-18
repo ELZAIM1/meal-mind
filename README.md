@@ -6,7 +6,10 @@ MealMind is a recipe discovery app built for the Flutter final project. Search f
 
 - First launch onboarding form with validation and a `go_router` route guard.
 - Recipe search and daily inspiration from TheMealDB.
-- Recipe details with ingredients, cooking steps, cuisine, category, and tags.
+- Recipe details with ingredients and a tappable cooking checklist for every instruction.
+- Saved cooking progress, a progress bar, and a cheerful completion message.
+- Discover and Saved navigation stays available while viewing a recipe.
+- Search updates as you type, with short feedback when a recipe is saved or removed.
 - Favorites saved across app restarts with `shared_preferences`.
 - Riverpod providers keep network access out of widgets and expose loading, error, and data states.
 - Retry actions for failed requests and responsive recipe grids.

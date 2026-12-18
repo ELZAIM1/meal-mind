@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,15 +16,35 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _searchController = TextEditingController();
+  Timer? _searchDebounce;
   String _selectedCategory = 'All';
   static const _categories = ['All', 'Chicken', 'Seafood', 'Vegetarian', 'Dessert'];
 
   @override
-  void dispose() { _searchController.dispose(); super.dispose(); }
+  void dispose() { _searchDebounce?.cancel(); _searchController.dispose(); super.dispose(); }
 
   void _search(String value) {
+    _searchDebounce?.cancel();
     ref.read(searchQueryProvider.notifier).state = value.trim();
     ref.invalidate(recipeListProvider);
+  }
+
+  void _searchAsYouType(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 400), () => _search(value));
+  }
+
+  void _toggleFavorite(Recipe recipe) {
+    final isSaved = (ref.read(favoritesProvider).valueOrNull ?? const <Recipe>[])
+        .any((item) => item.id == recipe.id);
+    unawaited(ref.read(favoritesProvider.notifier).toggle(recipe));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(isSaved ? 'Removed from your recipe book' : 'Saved to your recipe book'),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(milliseconds: 1300),
+      ));
   }
 
   List<Recipe> _filter(List<Recipe> recipes) {
@@ -53,7 +75,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         const SizedBox(height: 9),
         Text('Find something lovely to make today.', style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: colors.onSurfaceVariant)),
         const SizedBox(height: 22),
-        TextField(controller: _searchController, onSubmitted: _search, textInputAction: TextInputAction.search,
+        TextField(controller: _searchController, onChanged: _searchAsYouType, onSubmitted: _search, textInputAction: TextInputAction.search,
           decoration: InputDecoration(hintText: 'Try “salmon” or “pasta”…', prefixIcon: const Icon(Icons.search_rounded),
             suffixIcon: IconButton(onPressed: () => _search(_searchController.text), icon: const Icon(Icons.arrow_forward_rounded)))),
       ]))),
@@ -82,7 +104,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: count, crossAxisSpacing: 14, mainAxisSpacing: 14, childAspectRatio: width < 400 ? .73 : .79),
               itemBuilder: (context, index) { final recipe = visible[index];
                 return RecipeCard(recipe: recipe, onTap: () => context.push('/recipe/${recipe.id}'), trailing: _FavoriteButton(
-                  active: favorites.any((item) => item.id == recipe.id), onPressed: () => ref.read(favoritesProvider.notifier).toggle(recipe)));
+                  active: favorites.any((item) => item.id == recipe.id), onPressed: () => _toggleFavorite(recipe)));
               });
           }));
         },
@@ -109,7 +131,9 @@ class _FavoriteButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(color: Colors.white.withValues(alpha: .94), shape: const CircleBorder(), child: IconButton(
         tooltip: active ? 'Remove from saved recipes' : 'Save recipe', onPressed: onPressed,
-        icon: Icon(active ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: active ? const Color(0xFFDB5C4D) : const Color(0xFF26332A), size: 20)));
+        icon: AnimatedSwitcher(duration: const Duration(milliseconds: 220), transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+          child: Icon(active ? Icons.favorite_rounded : Icons.favorite_border_rounded, key: ValueKey(active),
+              color: active ? const Color(0xFFDB5C4D) : const Color(0xFF26332A), size: 20))));
 }
 
 class _StatusPanel extends StatelessWidget {

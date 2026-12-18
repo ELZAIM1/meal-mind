@@ -58,6 +58,55 @@ final favoritesProvider = StateNotifierProvider<FavoritesNotifier, AsyncValue<Li
   return FavoritesNotifier(SharedPreferencesAsync());
 });
 
+class CookingProgressNotifier extends StateNotifier<AsyncValue<Set<int>>> {
+  CookingProgressNotifier(this._preferences, this.recipeId) : super(const AsyncLoading()) {
+    _load();
+  }
+
+  static const _key = 'cooking_progress_v1';
+  final SharedPreferencesAsync _preferences;
+  final String recipeId;
+  Map<String, dynamic> _allProgress = {};
+
+  Future<void> _load() async {
+    try {
+      final saved = await _preferences.getString(_key);
+      if (saved != null && saved.isNotEmpty) {
+        _allProgress = jsonDecode(saved) as Map<String, dynamic>;
+      }
+      final completed = (_allProgress[recipeId] as List<dynamic>? ?? [])
+          .map((step) => step as int)
+          .toSet();
+      state = AsyncData(completed);
+    } catch (error, stack) {
+      state = AsyncError(error, stack);
+    }
+  }
+
+  Future<void> toggle(int step) async {
+    final completed = {...(state.valueOrNull ?? const <int>{})};
+    if (!completed.add(step)) completed.remove(step);
+    state = AsyncData(completed);
+    _allProgress[recipeId] = completed.toList()..sort();
+    await _preferences.setString(_key, jsonEncode(_allProgress));
+  }
+
+  Future<void> reset() async {
+    _allProgress.remove(recipeId);
+    state = const AsyncData<Set<int>>({});
+    if (_allProgress.isEmpty) {
+      await _preferences.remove(_key);
+    } else {
+      await _preferences.setString(_key, jsonEncode(_allProgress));
+    }
+  }
+}
+
+final cookingProgressProvider = StateNotifierProvider.family<CookingProgressNotifier,
+    AsyncValue<Set<int>>, String>((ref, recipeId) {
+  return CookingProgressNotifier(SharedPreferencesAsync(), recipeId);
+});
+
 Future<void> saveOnboardingComplete(WidgetRef ref) async {
   await SharedPreferencesAsync().setBool('onboarding_complete_v1', true);
   ref.read(onboardingCompleteProvider.notifier).state = true;

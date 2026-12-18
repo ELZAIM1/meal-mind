@@ -47,10 +47,10 @@ class _MealMindAppState extends ConsumerState<MealMindApp> {
           routes: [
             GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
             GoRoute(path: '/favorites', builder: (context, state) => const FavoritesScreen()),
+            GoRoute(path: '/recipe/:id', builder: (context, state) =>
+                RecipeDetailScreen(recipeId: state.pathParameters['id']!)),
           ],
         ),
-        GoRoute(path: '/recipe/:id', parentNavigatorKey: _rootNavigatorKey,
-          builder: (context, state) => RecipeDetailScreen(recipeId: state.pathParameters['id']!)),
       ],
     );
     _onboardingSubscription = ref.listenManual<bool>(
@@ -123,4 +123,3 @@ class _AppShell extends StatelessWidget {
     );
   }
 }
-

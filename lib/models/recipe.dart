@@ -21,7 +21,8 @@ class Recipe {
   final List<String> tags;
   final String youtubeUrl;
 
-  factory Recipe.fromJson(Map<String, dynamic> json) {
+  factory Recipe.fromJson(Map<String, dynamic> json,
+      {String fallbackCategory = '', String fallbackArea = ''}) {
     final ingredients = <String>[];
     for (var i = 1; i <= 20; i++) {
       final ingredient = (json['strIngredient$i'] as String? ?? '').trim();
@@ -35,11 +36,13 @@ class Recipe {
       id: json['idMeal'] as String? ?? '',
       name: json['strMeal'] as String? ?? 'Untitled recipe',
       thumbnailUrl: json['strMealThumb'] as String? ?? '',
-      category: json['strCategory'] as String? ?? '',
-      area: json['strArea'] as String? ?? '',
+      category: json['strCategory'] as String? ?? fallbackCategory,
+      area: json['strArea'] as String? ?? fallbackArea,
       instructions: json['strInstructions'] as String? ?? '',
       ingredients: ingredients,
-      tags: rawTags.isEmpty ? const [] : rawTags.split(',').map((tag) => tag.trim()).toList(),
+      tags: rawTags.isEmpty
+          ? const []
+          : rawTags.split(',').map((tag) => tag.trim()).toList(),
       youtubeUrl: json['strYoutube'] as String? ?? '',
     );
   }

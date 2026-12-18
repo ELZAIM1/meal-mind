@@ -8,14 +8,27 @@ import '../services/recipe_service.dart';
 
 final recipeServiceProvider = Provider<RecipeService>((ref) => RecipeService());
 final searchQueryProvider = StateProvider<String>((ref) => '');
+final selectedCategoryProvider = StateProvider<String?>((ref) => null);
+final selectedAreaProvider = StateProvider<String?>((ref) => null);
+final categoryListProvider = FutureProvider<List<String>>(
+    (ref) => ref.watch(recipeServiceProvider).getCategories());
+final areaListProvider = FutureProvider<List<String>>(
+    (ref) => ref.watch(recipeServiceProvider).getAreas());
 final recipeListProvider = FutureProvider<List<Recipe>>((ref) {
   final service = ref.watch(recipeServiceProvider);
   final query = ref.watch(searchQueryProvider).trim();
-  return query.isEmpty ? service.getRandomRecipes() : service.searchRecipes(query);
+  final category = ref.watch(selectedCategoryProvider);
+  final area = ref.watch(selectedAreaProvider);
+  if (query.isNotEmpty) return service.searchRecipes(query);
+  if (category != null) return service.getRecipesByCategory(category);
+  if (area != null) return service.getRecipesByArea(area);
+  return service.getRandomRecipes();
 });
-final recipeDetailProvider = FutureProvider.family<Recipe, String>((ref, id) => ref.watch(recipeServiceProvider).getRecipe(id));
+final recipeDetailProvider = FutureProvider.family<Recipe, String>(
+    (ref, id) => ref.watch(recipeServiceProvider).getRecipe(id));
 
 final onboardingCompleteProvider = StateProvider<bool>((ref) => false);
+final userNameProvider = StateProvider<String>((ref) => '');
 
 class FavoritesNotifier extends StateNotifier<AsyncValue<List<Recipe>>> {
   FavoritesNotifier(this._preferences) : super(const AsyncLoading()) {
@@ -48,18 +61,22 @@ class FavoritesNotifier extends StateNotifier<AsyncValue<List<Recipe>>> {
         ? current.where((item) => item.id != recipe.id).toList()
         : [...current, recipe];
     state = AsyncData(updated);
-    await _preferences.setString(_key, jsonEncode(updated.map((item) => item.toStorageJson()).toList()));
+    await _preferences.setString(
+        _key, jsonEncode(updated.map((item) => item.toStorageJson()).toList()));
   }
 
-  bool contains(String id) => (state.valueOrNull ?? const <Recipe>[]).any((item) => item.id == id);
+  bool contains(String id) =>
+      (state.valueOrNull ?? const <Recipe>[]).any((item) => item.id == id);
 }
 
-final favoritesProvider = StateNotifierProvider<FavoritesNotifier, AsyncValue<List<Recipe>>>((ref) {
+final favoritesProvider =
+    StateNotifierProvider<FavoritesNotifier, AsyncValue<List<Recipe>>>((ref) {
   return FavoritesNotifier(SharedPreferencesAsync());
 });
 
 class CookingProgressNotifier extends StateNotifier<AsyncValue<Set<int>>> {
-  CookingProgressNotifier(this._preferences, this.recipeId) : super(const AsyncLoading()) {
+  CookingProgressNotifier(this._preferences, this.recipeId)
+      : super(const AsyncLoading()) {
     _load();
   }
 
@@ -102,17 +119,29 @@ class CookingProgressNotifier extends StateNotifier<AsyncValue<Set<int>>> {
   }
 }
 
-final cookingProgressProvider = StateNotifierProvider.family<CookingProgressNotifier,
-    AsyncValue<Set<int>>, String>((ref, recipeId) {
+final cookingProgressProvider = StateNotifierProvider.family<
+    CookingProgressNotifier, AsyncValue<Set<int>>, String>((ref, recipeId) {
   return CookingProgressNotifier(SharedPreferencesAsync(), recipeId);
 });
 
-Future<void> saveOnboardingComplete(WidgetRef ref) async {
-  await SharedPreferencesAsync().setBool('onboarding_complete_v1', true);
+Future<void> saveOnboardingComplete(WidgetRef ref, String name) async {
+  final preferences = SharedPreferencesAsync();
+  await preferences.setString('user_name_v1', name.trim());
+  await preferences.setBool('onboarding_complete_v1', true);
+  ref.read(userNameProvider.notifier).state = name.trim();
   ref.read(onboardingCompleteProvider.notifier).state = true;
 }
 
+Future<void> updateUserName(WidgetRef ref, String name) async {
+  final trimmedName = name.trim();
+  await SharedPreferencesAsync().setString('user_name_v1', trimmedName);
+  ref.read(userNameProvider.notifier).state = trimmedName;
+}
+
 Future<void> loadOnboardingComplete(WidgetRef ref) async {
+  final preferences = SharedPreferencesAsync();
+  ref.read(userNameProvider.notifier).state =
+      await preferences.getString('user_name_v1') ?? '';
   ref.read(onboardingCompleteProvider.notifier).state =
-      await SharedPreferencesAsync().getBool('onboarding_complete_v1') ?? false;
+      await preferences.getBool('onboarding_complete_v1') ?? false;
 }

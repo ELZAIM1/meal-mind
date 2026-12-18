@@ -24,16 +24,14 @@ class MealMindApp extends ConsumerStatefulWidget {
 
 class _MealMindAppState extends ConsumerState<MealMindApp> {
   late final GoRouter _router;
-  late final _RouterRefresh _routerRefresh;
+  late final ProviderSubscription<bool> _onboardingSubscription;
 
   @override
   void initState() {
     super.initState();
-    _routerRefresh = _RouterRefresh(ref);
     _router = GoRouter(
       navigatorKey: _rootNavigatorKey,
       initialLocation: '/onboarding',
-      refreshListenable: _routerRefresh,
       redirect: (context, state) {
         final complete = ref.read(onboardingCompleteProvider);
         final atOnboarding = state.matchedLocation == '/onboarding';
@@ -55,27 +53,25 @@ class _MealMindAppState extends ConsumerState<MealMindApp> {
           builder: (context, state) => RecipeDetailScreen(recipeId: state.pathParameters['id']!)),
       ],
     );
+    _onboardingSubscription = ref.listenManual<bool>(
+      onboardingCompleteProvider,
+      (_, __) => _router.refresh(),
+    );
     _loadOnboarding();
   }
 
   Future<void> _loadOnboarding() async {
     await loadOnboardingComplete(ref);
-    if (mounted) _router.refresh();
   }
 
   @override
-  void dispose() { _router.dispose(); _routerRefresh.dispose(); super.dispose(); }
+  void dispose() { _onboardingSubscription.close(); _router.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) => MaterialApp.router(
         title: 'MealMind', debugShowCheckedModeBanner: false,
         theme: _buildTheme(), routerConfig: _router,
       );
-}
-
-class _RouterRefresh extends ChangeNotifier {
-  _RouterRefresh(this.ref) { ref.listen<bool>(onboardingCompleteProvider, (_, __) => notifyListeners()); }
-  final WidgetRef ref;
 }
 
 ThemeData _buildTheme() {
